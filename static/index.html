@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Спільне малювання (офлайн)</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<div id="lobby" class="screen">
+  <div class="lobby-box">
+    <h1>Спільне малювання</h1>
+    <p class="hint">Працює офлайн, у межах локальної Wi-Fi мережі. Один пристрій запускає сервер, інші підключаються за його IP-адресою.</p>
+
+    <label>Код кімнати</label>
+    <input id="roomInput" maxlength="8" placeholder="Наприклад: ABCDE" autocomplete="off">
+
+    <div class="lobby-buttons">
+      <button id="createBtn">Створити нову кімнату</button>
+      <button id="joinBtn">Приєднатися до кімнати</button>
+    </div>
+    <p id="lobbyError" class="error"></p>
+  </div>
+</div>
+
+<div id="app" class="screen hidden">
+  <header id="toolbar">
+    <div class="tool-group">
+      <span class="room-label">Кімната: <b id="roomLabel"></b></span>
+      <span class="me-label">Ваш код: <b id="myCode"></b> <span id="myColorDot" class="dot"></span></span>
+    </div>
+
+    <div class="tool-group">
+      <label>Колір
+        <input type="color" id="colorPicker" value="#222222">
+      </label>
+      <label>Товщина
+        <input type="range" id="sizeRange" min="1" max="40" value="4">
+      </label>
+      <button id="eraserBtn" title="Гумка">Гумка</button>
+      <button id="clearBtn" title="Очистити для всіх">Очистити полотно</button>
+      <button id="pictureBtn" title="Обрати картинку для обведення">🖼 Картинки</button>
+    </div>
+
+    <div class="tool-group players" id="playersList"></div>
+  </header>
+
+  <div id="pictureGallery" class="gallery hidden"></div>
+
+  <div id="canvasWrap">
+    <canvas id="templateCanvas"></canvas>
+    <canvas id="board"></canvas>
+  </div>
+</div>
+
+<script src="/pictures.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
