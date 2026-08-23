@@ -9,6 +9,7 @@
   const roomLabel = document.getElementById("roomLabel");
   const myCode = document.getElementById("myCode");
   const myColorDot = document.getElementById("myColorDot");
+  const brushSelect = document.getElementById("brushSelect");
   const colorPicker = document.getElementById("colorPicker");
   const sizeRange = document.getElementById("sizeRange");
   const eraserBtn = document.getElementById("eraserBtn");
@@ -71,8 +72,8 @@
       el.classList.toggle("selected", (el.dataset.key || null) === key);
     }
     redrawTemplate();
-    if (announce && ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: "picture", key }));
+    if (announce) {
+      send({ type: "picture", key });
     }
   }
 
@@ -107,23 +108,84 @@
   function redrawStrokes() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     for (const s of strokes) {
-      drawSegment(s.x0, s.y0, s.x1, s.y1, s.color, s.size, s.erase);
+      if (s.kind === "dots") {
+        drawDots(s.dots, s.color);
+      } else {
+        drawLine(s.x0, s.y0, s.x1, s.y1, s.color, s.size, s.erase, s.brush);
+      }
     }
   }
 
-  function drawSegment(x0, y0, x1, y1, color, size, erase) {
+  function drawLine(x0, y0, x1, y1, color, size, erase, brush) {
     ctx.save();
-    ctx.globalCompositeOperation = erase ? "destination-out" : "source-over";
-    ctx.strokeStyle = color;
-    ctx.lineWidth = size;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
+    if (erase) {
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.strokeStyle = color;
+      ctx.lineWidth = size;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+    } else {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.strokeStyle = color;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      if (brush === "marker") {
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = size * 1.8;
+      } else if (brush === "pencil") {
+        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = Math.max(1, size * 0.45);
+      } else {
+        ctx.lineWidth = size;
+      }
+    }
     ctx.setLineDash([]);
     ctx.beginPath();
     ctx.moveTo(x0, y0);
     ctx.lineTo(x1, y1);
     ctx.stroke();
     ctx.restore();
+  }
+
+  function drawDots(dots, color) {
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = color;
+    for (const d of dots) {
+      ctx.globalAlpha = d.a;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function makeSprayDots(nx0, ny0, nx1, ny1, size) {
+    const rect = canvas.getBoundingClientRect();
+    const spread = (size * 1.6) / Math.min(rect.width, rect.height);
+    const count = 8 + Math.floor(size / 2);
+    const dots = [];
+    for (let i = 0; i < count; i++) {
+      const t = Math.random();
+      const baseNx = nx0 + (nx1 - nx0) * t;
+      const baseNy = ny0 + (ny1 - ny0) * t;
+      const angle = Math.random() * Math.PI * 2;
+      const r = Math.random() * spread;
+      dots.push({
+        nx: baseNx + Math.cos(angle) * r,
+        ny: baseNy + Math.sin(angle) * r,
+        r: Math.max(0.6, size * 0.1),
+        a: 0.35 + Math.random() * 0.35,
+      });
+    }
+    return dots;
+  }
+
+  function dotsToPixels(dots) {
+    return dots.map((d) => {
+      const p = toPixels(d.nx, d.ny);
+      return { x: p.x, y: p.y, r: d.r, a: d.a };
+    });
   }
 
   function normPoint(clientX, clientY) {
@@ -204,11 +266,18 @@
         break;
       }
       case "draw": {
-        const a = toPixels(msg.x0, msg.y0);
-        const b = toPixels(msg.x1, msg.y1);
-        const stroke = { x0: a.x, y0: a.y, x1: b.x, y1: b.y, color: msg.color, size: msg.size, erase: !!msg.erase };
-        strokes.push(stroke);
-        drawSegment(stroke.x0, stroke.y0, stroke.x1, stroke.y1, stroke.color, stroke.size, stroke.erase);
+        if (msg.kind === "dots") {
+          const pixelDots = dotsToPixels(msg.dots);
+          const stroke = { kind: "dots", color: msg.color, dots: pixelDots };
+          strokes.push(stroke);
+          drawDots(stroke.dots, stroke.color);
+        } else {
+          const a = toPixels(msg.x0, msg.y0);
+          const b = toPixels(msg.x1, msg.y1);
+          const stroke = { x0: a.x, y0: a.y, x1: b.x, y1: b.y, color: msg.color, size: msg.size, erase: !!msg.erase, brush: msg.brush };
+          strokes.push(stroke);
+          drawLine(stroke.x0, stroke.y0, stroke.x1, stroke.y1, stroke.color, stroke.size, stroke.erase, stroke.brush);
+        }
         break;
       }
       case "clear": {
@@ -227,9 +296,9 @@
     }
   }
 
-  function sendDraw(nx0, ny0, nx1, ny1, color, size, erase) {
+  function send(obj) {
     if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: "draw", x0: nx0, y0: ny0, x1: nx1, y1: ny1, color, size, erase }));
+      ws.send(JSON.stringify(obj));
     }
   }
 
@@ -245,12 +314,22 @@
     const p = normPoint(clientX, clientY);
     const color = colorPicker.value;
     const size = erasing ? Math.max(10, Number(sizeRange.value) * 2) : Number(sizeRange.value);
-    const a = toPixels(lastX, lastY);
-    const b = toPixels(p.x, p.y);
-    const stroke = { x0: a.x, y0: a.y, x1: b.x, y1: b.y, color, size, erase: erasing };
-    strokes.push(stroke);
-    drawSegment(stroke.x0, stroke.y0, stroke.x1, stroke.y1, stroke.color, stroke.size, stroke.erase);
-    sendDraw(lastX, lastY, p.x, p.y, color, size, erasing);
+    const brush = brushSelect.value;
+
+    if (!erasing && brush === "spray") {
+      const dots = makeSprayDots(lastX, lastY, p.x, p.y, size);
+      const stroke = { kind: "dots", color, dots: dotsToPixels(dots) };
+      strokes.push(stroke);
+      drawDots(stroke.dots, stroke.color);
+      send({ type: "draw", kind: "dots", color, dots });
+    } else {
+      const a = toPixels(lastX, lastY);
+      const b = toPixels(p.x, p.y);
+      const stroke = { x0: a.x, y0: a.y, x1: b.x, y1: b.y, color, size, erase: erasing, brush };
+      strokes.push(stroke);
+      drawLine(stroke.x0, stroke.y0, stroke.x1, stroke.y1, stroke.color, stroke.size, stroke.erase, stroke.brush);
+      send({ type: "draw", x0: lastX, y0: lastY, x1: p.x, y1: p.y, color, size, erase: erasing, brush });
+    }
     lastX = p.x;
     lastY = p.y;
   }
@@ -284,9 +363,7 @@
     if (!confirm("Очистити полотно для всіх учасників кімнати?")) return;
     strokes.length = 0;
     redrawStrokes();
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: "clear" }));
-    }
+    send({ type: "clear" });
   });
 
   document.addEventListener("click", (e) => {

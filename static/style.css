@@ -85,6 +85,15 @@ html, body {
 #toolbar button:hover { background: #ececee; }
 #toolbar button.active { background: #4363d8; color: #fff; border-color: #4363d8; }
 
+#toolbar select {
+  padding: 5px 8px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #f7f7f8;
+  font-size: 13px;
+  cursor: pointer;
+}
+
 .players { gap: 6px; }
 .player-chip {
   display: flex;
