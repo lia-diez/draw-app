@@ -11,7 +11,7 @@ const PICTURES = (() => {
 
   function begin(ctx, s) {
     ctx.save();
-    ctx.strokeStyle = "#c7c9d4";
+    ctx.strokeStyle = "rgba(140, 140, 155, 0.55)";
     ctx.lineWidth = Math.max(2, s * 0.012);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";

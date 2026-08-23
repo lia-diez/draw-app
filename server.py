@@ -32,8 +32,9 @@ COLORS = [
     "#fabed4", "#469990", "#9A6324", "#000075",
 ]
 
-rooms = {}          # room_code -> { player_code: Player }
-room_pictures = {}  # room_code -> picture key or None
+rooms = {}            # room_code -> { player_code: Player }
+room_pictures = {}    # room_code -> picture key or None
+room_backgrounds = {}  # room_code -> "white" or "black"
 rooms_lock = threading.Lock()
 used_player_codes = set()
 codes_lock = threading.Lock()
@@ -151,6 +152,7 @@ def remove_player(room_code, player_code):
             if not room:
                 del rooms[room_code]
                 room_pictures.pop(room_code, None)
+                room_backgrounds.pop(room_code, None)
     with codes_lock:
         used_player_codes.discard(player_code)
 
@@ -239,6 +241,7 @@ class Handler(BaseHTTPRequestHandler):
                         "color": color,
                         "players": existing,
                         "picture": room_pictures.get(room_code),
+                        "background": room_backgrounds.get(room_code, "white"),
                     })
                     broadcast(room_code, {
                         "type": "player_joined",
@@ -258,6 +261,11 @@ class Handler(BaseHTTPRequestHandler):
                     key = str(key)[:32] if key else None
                     room_pictures[room_code] = key
                     broadcast(room_code, {"type": "picture", "key": key, "playerCode": player.code}, exclude=player.code)
+
+                elif mtype == "background" and player and room_code:
+                    bg = msg.get("bg") if msg.get("bg") in ("white", "black") else "white"
+                    room_backgrounds[room_code] = bg
+                    broadcast(room_code, {"type": "background", "bg": bg, "playerCode": player.code}, exclude=player.code)
 
         except (ConnectionResetError, ConnectionAbortedError, OSError):
             pass

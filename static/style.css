@@ -94,6 +94,18 @@ html, body {
   cursor: pointer;
 }
 
+.swatches { display: flex; gap: 4px; }
+.swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid rgba(0,0,0,0.25);
+  cursor: pointer;
+  padding: 0;
+}
+.swatch:hover { transform: scale(1.15); }
+.swatch.selected { outline: 2px solid #4363d8; outline-offset: 1px; }
+
 .players { gap: 6px; }
 .player-chip {
   display: flex;

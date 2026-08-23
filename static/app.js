@@ -11,11 +11,13 @@
   const myColorDot = document.getElementById("myColorDot");
   const brushSelect = document.getElementById("brushSelect");
   const colorPicker = document.getElementById("colorPicker");
+  const neonSwatches = document.getElementById("neonSwatches");
   const sizeRange = document.getElementById("sizeRange");
   const eraserBtn = document.getElementById("eraserBtn");
   const clearBtn = document.getElementById("clearBtn");
   const pictureBtn = document.getElementById("pictureBtn");
   const pictureGallery = document.getElementById("pictureGallery");
+  const bgToggleBtn = document.getElementById("bgToggleBtn");
   const playersList = document.getElementById("playersList");
   const canvasWrap = document.getElementById("canvasWrap");
   const canvas = document.getElementById("board");
@@ -30,8 +32,47 @@
   let drawing = false;
   let lastX = 0, lastY = 0;
   let currentPicture = null; // key into PICTURES, or null
+  let currentBg = "white";
   const players = new Map(); // code -> color
   const strokes = []; // history for redraw on resize
+
+  const NEON_COLORS = [
+    "#ffffff", "#000000", "#ff10f0", "#00fff9",
+    "#39ff14", "#faff00", "#ff9500", "#bc13fe",
+  ];
+
+  function buildSwatches() {
+    neonSwatches.innerHTML = "";
+    for (const hex of NEON_COLORS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "swatch";
+      btn.style.background = hex;
+      btn.title = hex;
+      btn.addEventListener("click", () => pickColor(hex));
+      neonSwatches.appendChild(btn);
+    }
+  }
+
+  function pickColor(hex) {
+    colorPicker.value = hex;
+    if (erasing) {
+      erasing = false;
+      eraserBtn.classList.remove("active");
+    }
+  }
+
+  function applyBackground(bg) {
+    currentBg = bg === "black" ? "black" : "white";
+    canvasWrap.style.background = currentBg === "black" ? "#0a0a0a" : "#ffffff";
+    bgToggleBtn.textContent = currentBg === "black" ? "☀️ Біле полотно" : "🌑 Чорне полотно";
+  }
+
+  bgToggleBtn.addEventListener("click", () => {
+    const next = currentBg === "black" ? "white" : "black";
+    applyBackground(next);
+    send({ type: "background", bg: next });
+  });
 
   function buildGallery() {
     pictureGallery.innerHTML = "";
@@ -250,6 +291,7 @@
         for (const el of pictureGallery.querySelectorAll(".gallery-item")) {
           el.classList.toggle("selected", (el.dataset.key || null) === currentPicture);
         }
+        applyBackground(msg.background || "white");
         lobby.classList.add("hidden");
         app.classList.remove("hidden");
         resizeCanvas();
@@ -291,6 +333,10 @@
           el.classList.toggle("selected", (el.dataset.key || null) === currentPicture);
         }
         redrawTemplate();
+        break;
+      }
+      case "background": {
+        applyBackground(msg.bg);
         break;
       }
     }
@@ -373,6 +419,7 @@
   });
 
   buildGallery();
+  buildSwatches();
 
   colorPicker.addEventListener("input", () => {
     if (erasing) {
